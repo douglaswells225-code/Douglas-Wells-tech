@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=Edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>HTML</title>
+  
+  <!-- HTML -->
+  
+
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <p>Nothing to see here...</p>
+  <!-- Project -->
+  <script src="main.js"></script>
+</body>
+</html><!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Douglas Wells A Games – Tetris</title>
+
+<style>
+body{
+  background:#EC0000E8black;
+  color:#29EC00E8white;
+  text-align:center;
+  font-family:Arial;
+}
+
+canvas{
+  background:#026D00;
+  border:2px solid #000000;
+  margin:14px auto;
+  display:none;
+}
+
+button{
+  font-size:16px;
+  padding:10px 14px;
+  margin:6px;
+}
+
+#intro{
+  margin-top:90px;
+}
+
+#intro h1{
+  color:red;
+  animation:pulse 1.2s infinite;
+}
+
+@keyframes pulse{
+  0%{opacity:0.3;}
+  50%{opacity:1;}
+  100%{opacity:0.3;}
+}
+
+#score{
+  font-size:40px;
+  display:none;
+}
+</style>
+</head>
+
+<body>
+
+<!-- INTRO -->
+<div id="intro">
+  <h1>DAGZ TECH. <input type="search" name="" id="" value="" />Introduces Tetris by douglas wells </h1>
+  <button onclick="startGame()">▶ Start Game</button>
+</div>
+
+<div id="score">Score: 2</div>
+
+<canvas id="game" width="260" height="520"></canvas>
+
+<div id="controls" style="display:none">
+  <button onclick="moveLeft()">L</button>
+  <button onclick="rotate()">R</button>
+  <button onclick="moveRight()">➡️</button>
+  <button onclick="drop()">D</button><br>
+  <button onclick="togglePause()">⏸ Pause cont</button>
+  <button onclick="restartGame()">🔁 Restart</button>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const COLS = 10;
+const ROWS = 20;
+const SIZE = 26;
+
+let board = [];
+let piece;
+let score = 2;
+let paused = false;
+let loopId;
+
+const colors = ["cyan","yellow","purple","green","red","blue","orange","black"];
+const shapes = [
+ [[1,1,1,1]],
+ [[1,1],[1,1]],
+ [[0,1,0],[1,1,1]],
+ [[1,1,0],[0,1,1]],
+ [[0,1,1],[1,1,0]],
+ [[1,0,0],[1,1,1]],
+ [[0,0,1],[1,1,1]]
+];
+
+function startGame(){
+  document.getElementById("intro").style.display="none";
+  canvas.style.display="block";
+  document.getElementById("score").style.display="block";
+  document.getElementById("controls").style.display="block";
+  restartGame();
+}
+
+function resetBoard(){
+  board = Array.from({length:ROWS},()=>Array(COLS).fill(0));
+}
+
+function newPiece(){
+  const id = Math.floor(Math.random()*shapes.length);
+  piece = {
+    shape: shapes[id],
+    color: colors[id],
+    x: Math.floor((COLS - shapes[id][0].length) / 2),
+    y: 0
+  };
+}
+
+function drawCell(x,y,color){
+  ctx.fillStyle=color;
+  ctx.fillRect(x*SIZE,y*SIZE,SIZE,SIZE);
+  ctx.strokeStyle="#111";
+  ctx.strokeRect(x*SIZE,y*SIZE,SIZE,SIZE);
+}
+
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  board.forEach((row,y)=>{
+    row.forEach((cell,x)=>{
+      if(cell) drawCell(x,y,cell);
+    });
+  });
+
+  piece.shape.forEach((row,y)=>{
+    row.forEach((v,x)=>{
+      if(v) drawCell(piece.x+x,piece.y+y,piece.color);
+    });
+  });
+}
+
+function collide(px,py,shape){
+  for(let y=0;y<shape.length;y++){
+    for(let x=0;x<shape[y].length;x++){
+      if(shape[y][x]){
+        let nx = px + x;
+        let ny = py + y;
+        if(
+          nx < 0 ||
+          nx >= COLS ||
+          ny >= ROWS ||
+          (board[ny] && board[ny][nx])
+        ) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function merge(){
+  piece.shape.forEach((row,y)=>{
+    row.forEach((v,x)=>{
+      if(v) board[piece.y+y][piece.x+x]=piece.color;
+    });
+  });
+}
+
+function clearLines(){
+  let cleared = 0;
+  board = board.filter(row=>{
+    if(row.every(cell=>cell)){
+      cleared++;
+      return false;
+    }
+    return true;
+  });
+
+  while(board.length<ROWS){
+    board.unshift(Array(COLS).fill(0));
+  }
+
+  if(cleared){
+    score += 2;
+    document.getElementById("score").innerText="Score: "+score;
+  }
+}
+
+function drop(){
+  if(paused) return;
+  if(!collide(piece.x,piece.y+1,piece.shape)){
+    piece.y++;
+  }else{
+    merge();
+    clearLines();
+    newPiece();
+    if(collide(piece.x,piece.y,piece.shape)){
+      clearInterval(loopId);
+      alert("Game Over");
+        restartGame();
+    }
+  }
+}
+
+function moveLeft(){
+  if(!collide(piece.x-1,piece.y,piece.shape)) piece.x--;
+}
+
+function moveRight(){
+  if(!collide(piece.x+1,piece.y,piece.shape)) piece.x++;
+}
+
+function rotate(){
+  const r = piece.shape[0].map((_,i)=>piece.shape.map(r=>r[i]).reverse());
+  if(!collide(piece.x,piece.y,r)) piece.shape = r;
+}
+
+function togglePause(){
+  paused = !paused;
+}
+
+function restartGame(){
+  clearInterval(loopId);
+  score = 2;
+  document.getElementById("score").innerText="Score: 2";
+  paused = false;
+  resetBoard();
+  newPiece();
+  loopId = setInterval(()=>{ drop(); draw(); },500);
+}
+</script>
+
+</body>
+</html>
